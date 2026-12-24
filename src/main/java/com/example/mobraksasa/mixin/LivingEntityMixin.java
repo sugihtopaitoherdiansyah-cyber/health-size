@@ -31,7 +31,9 @@ public abstract class LivingEntityMixin implements Scaled {
         // UKURAN: ubah angka di sini kalau mau lebih besar/kecil
         float target = self instanceof EnderDragon
                 ? Mth.clamp(self.getHealth() / 80F, 1F, 2.5F)
-                : Mth.clamp(Math.max(self.getMaxHealth() / 10F, 3F / self.getType().getHeight()) * self.getHealth() / self.getMaxHealth(), 0.5F, 10F);
+                : self.getMaxHealth() <= 8F ? 1F // 4 hati ke bawah: ukuran normal
+                : Mth.clamp(Math.max(self.getMaxHealth() / 10F, 3F / self.getType().getHeight())
+                        * self.getHealth() / self.getMaxHealth(), 0.5F, 10F);
 
         if (Math.abs(target - mobraksasa$value) > 0.01F) {
             mobraksasa$value = target;
@@ -44,6 +46,11 @@ public abstract class LivingEntityMixin implements Scaled {
         // HANCURKAN BLOK: tiap 10 tick, hanya mob yang sudah besar
         if (self.level().isClientSide || self.tickCount % 10 != 0 || mobraksasa$value < 1.5F) return;
         if (!self.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) return;
+
+        // hanya 4 mob ini yang boleh menghancurkan blok
+        EntityType<?> type = self.getType();
+        if (type != EntityType.WARDEN && type != EntityType.WITHER
+                && type != EntityType.IRON_GOLEM && type != EntityType.ELDER_GUARDIAN) return;
 
         AABB box = self.getBoundingBox().inflate(0.5);
         int broken = 0;
