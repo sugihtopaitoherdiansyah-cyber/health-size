@@ -1,12 +1,7 @@
 package com.example.mobraksasa.mixin;
 
 import com.example.mobraksasa.Scaled;
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -24,9 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin implements Scaled {
     @Unique private float mobraksasa$value = 1.0F;
-
-    @Unique private final List<BlockPos> mobraksasa$cracking = new ArrayList<>();
-    @Unique private int mobraksasa$progress;
 
     @Override
     public float mobraksasa$scale() { return mobraksasa$value; }
@@ -52,25 +44,8 @@ public abstract class LivingEntityMixin implements Scaled {
             }
         }
 
-        // HANCURKAN BLOK dengan animasi retak
+        // HANCURKAN BLOK: tiap 10 tick, langsung hancur
         if (self.level().isClientSide) return;
-
-        if (!mobraksasa$cracking.isEmpty()) {
-            mobraksasa$progress++;
-            boolean done = mobraksasa$progress >= 10;
-            if (!done && mobraksasa$progress % 2 != 0) return;
-            for (int n = 0; n < mobraksasa$cracking.size(); n++) {
-                BlockPos pos = mobraksasa$cracking.get(n);
-                int crackId = -(self.getId() * 8 + n + 1);
-                self.level().destroyBlockProgress(crackId, pos, done ? -1 : mobraksasa$progress);
-                if (done && mobraksasa$canBreak(self, pos)) {
-                    ItemStack stack = new ItemStack(self.level().getBlockState(pos).getBlock());
-                    if (self.level().destroyBlock(pos, false, self)) mobraksasa$debris(self, pos, stack);
-                }
-            }
-            if (done) mobraksasa$cracking.clear();
-            return;
-        }
 
         if (self.tickCount % 10 != 0 || mobraksasa$value < 1.5F) return;
         if (!self.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) return;
@@ -81,35 +56,14 @@ public abstract class LivingEntityMixin implements Scaled {
                 && type != EntityType.IRON_GOLEM && type != EntityType.ELDER_GUARDIAN) return;
 
         AABB box = self.getBoundingBox().inflate(0.5);
-        mobraksasa$progress = 0;
+        int broken = 0;
         // mulai sedikit di atas kaki supaya tanah pijakan tidak digali
         for (BlockPos pos : BlockPos.betweenClosed(
                 Mth.floor(box.minX), Mth.floor(self.getY() + 1.0), Mth.floor(box.minZ),
                 Mth.floor(box.maxX), Mth.floor(box.maxY), Mth.floor(box.maxZ))) {
             if (!mobraksasa$canBreak(self, pos)) continue;
-            mobraksasa$cracking.add(pos.immutable());
-            if (mobraksasa$cracking.size() >= 6) break; // maksimal 6 blok sekaligus
-        }
-    }
-
-    // serpihan kubus kecil yang terlempar lalu hilang (tidak bisa diambil)
-    @Unique
-    private void mobraksasa$debris(LivingEntity self, BlockPos pos, ItemStack stack) {
-        if (stack.isEmpty()) return;
-        for (int i = 0; i < 2; i++) {
-            ItemEntity item = new ItemEntity(self.level(),
-                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack.copy());
-            CompoundTag tag = new CompoundTag();
-            tag.putShort("Health", (short) 5);
-            tag.putShort("Age", (short) 5970); // hilang setelah 1,5 detik
-            tag.putShort("PickupDelay", (short) 32767);
-            tag.put("Item", stack.save(new CompoundTag()));
-            item.readAdditionalSaveData(tag);
-            item.setDeltaMovement(
-                    (self.getRandom().nextDouble() - 0.5) * 0.5,
-                    0.25 + self.getRandom().nextDouble() * 0.3,
-                    (self.getRandom().nextDouble() - 0.5) * 0.5);
-            self.level().addFreshEntity(item);
+            self.level().destroyBlock(pos, false, self);
+            if (++broken >= 40) break;
         }
     }
 
