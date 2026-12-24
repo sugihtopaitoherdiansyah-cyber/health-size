@@ -4,6 +4,9 @@ import com.example.mobraksasa.Scaled;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -38,7 +41,7 @@ public abstract class LivingEntityMixin implements Scaled {
         float full = self.getMaxHealth() <= 8F ? 1F // 4 hati ke bawah: normal saat penuh
                 : Math.max(self.getMaxHealth() / 10F, 3F / self.getType().getHeight());
         float target = self instanceof EnderDragon
-                ? Mth.clamp(self.getHealth() / 80F, 0.3F, 2.5F)
+                ? Mth.clamp(self.getHealth() / 40F, 0.3F, 5F)
                 : Mth.clamp(full * ratio, 0.2F, 10F);
 
         if (Math.abs(target - mobraksasa$value) > 0.01F) {
@@ -60,7 +63,10 @@ public abstract class LivingEntityMixin implements Scaled {
                 BlockPos pos = mobraksasa$cracking.get(n);
                 int crackId = -(self.getId() * 8 + n + 1);
                 self.level().destroyBlockProgress(crackId, pos, done ? -1 : mobraksasa$progress);
-                if (done && mobraksasa$canBreak(self, pos)) self.level().destroyBlock(pos, false, self);
+                if (done && mobraksasa$canBreak(self, pos)) {
+                    ItemStack stack = new ItemStack(self.level().getBlockState(pos).getBlock());
+                    if (self.level().destroyBlock(pos, false, self)) mobraksasa$debris(self, pos, stack);
+                }
             }
             if (done) mobraksasa$cracking.clear();
             return;
@@ -83,6 +89,27 @@ public abstract class LivingEntityMixin implements Scaled {
             if (!mobraksasa$canBreak(self, pos)) continue;
             mobraksasa$cracking.add(pos.immutable());
             if (mobraksasa$cracking.size() >= 6) break; // maksimal 6 blok sekaligus
+        }
+    }
+
+    // serpihan kubus kecil yang terlempar lalu hilang (tidak bisa diambil)
+    @Unique
+    private void mobraksasa$debris(LivingEntity self, BlockPos pos, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        for (int i = 0; i < 2; i++) {
+            ItemEntity item = new ItemEntity(self.level(),
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack.copy());
+            CompoundTag tag = new CompoundTag();
+            tag.putShort("Health", (short) 5);
+            tag.putShort("Age", (short) 5970); // hilang setelah 1,5 detik
+            tag.putShort("PickupDelay", (short) 32767);
+            tag.put("Item", stack.save(new CompoundTag()));
+            item.readAdditionalSaveData(tag);
+            item.setDeltaMovement(
+                    (self.getRandom().nextDouble() - 0.5) * 0.5,
+                    0.25 + self.getRandom().nextDouble() * 0.3,
+                    (self.getRandom().nextDouble() - 0.5) * 0.5);
+            self.level().addFreshEntity(item);
         }
     }
 
