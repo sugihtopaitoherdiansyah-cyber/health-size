@@ -31,7 +31,7 @@ public abstract class LivingEntityMixin implements Scaled {
         // UKURAN: ubah angka di sini kalau mau lebih besar/kecil
         float target = self instanceof EnderDragon
                 ? Mth.clamp(self.getHealth() / 80F, 1F, 2.5F)
-                : Mth.clamp(self.getHealth() / 10F, 0.5F, 10F);
+                : Mth.clamp(Math.max(self.getMaxHealth() / 10F, 3F / self.getType().getHeight()) * self.getHealth() / self.getMaxHealth(), 0.5F, 10F);
 
         if (Math.abs(target - mobraksasa$value) > 0.01F) {
             mobraksasa$value = target;
